@@ -1,0 +1,1055 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Hop-Constrained Power Assignment — Simulator</title>
+  <style>
+    :root{
+      --bg:#0b0f17; --panel:#111827; --panel2:#0f172a; --text:#e5e7eb; --muted:#9ca3af;
+      --accent:#60a5fa; --good:#34d399; --bad:#f87171; --warn:#fbbf24; --line:#1f2937;
+      --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono","Courier New", monospace;
+      --sans: ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, "Apple Color Emoji","Segoe UI Emoji";
+    }
+    body{
+      margin:0; background:linear-gradient(180deg,#070a10, #0b1020 40%, #070a10);
+      color:var(--text); font-family:var(--sans);
+    }
+    header{
+      padding:14px 16px; border-bottom:1px solid var(--line);
+      display:flex; align-items:flex-end; justify-content:space-between; gap:12px;
+    }
+    header h1{ margin:0; font-size:16px; font-weight:700; letter-spacing:.2px; }
+    header .sub{ color:var(--muted); font-size:12px; max-width:900px; line-height:1.3; }
+    .wrap{ display:grid; grid-template-columns: 420px 1fr; gap:12px; padding:12px; }
+    .panel{
+      background:rgba(17,24,39,.9); border:1px solid var(--line); border-radius:12px;
+      box-shadow: 0 10px 30px rgba(0,0,0,.25);
+      overflow:hidden;
+    }
+    .panel h2{
+      margin:0; padding:10px 12px; font-size:13px; font-weight:700;
+      border-bottom:1px solid var(--line); background:rgba(15,23,42,.9);
+    }
+    .panel .body{ padding:12px; }
+    label{ display:block; font-size:12px; color:var(--muted); margin:8px 0 4px; }
+    input[type="text"], input[type="number"], textarea{
+      width:100%; box-sizing:border-box; border-radius:10px; border:1px solid #243244;
+      background:#0b1224; color:var(--text); padding:10px; font-size:12px;
+      outline:none;
+    }
+    textarea{ min-height:120px; resize:vertical; font-family:var(--mono); line-height:1.3; }
+    .row{ display:grid; grid-template-columns:1fr 1fr; gap:10px; }
+    .row3{ display:grid; grid-template-columns:1fr 1fr 1fr; gap:10px; }
+    .btns{ display:flex; flex-wrap:wrap; gap:8px; margin-top:10px; }
+    button{
+      border:1px solid #2a3a52; background:#0b1224; color:var(--text);
+      padding:8px 10px; border-radius:10px; font-size:12px; cursor:pointer;
+    }
+    button:hover{ border-color:#3b82f6; }
+    button.primary{ background:rgba(96,165,250,.15); border-color:rgba(96,165,250,.6); }
+    button.danger{ background:rgba(248,113,113,.12); border-color:rgba(248,113,113,.55); }
+    button.good{ background:rgba(52,211,153,.12); border-color:rgba(52,211,153,.55); }
+    .tiny{ font-size:11px; color:var(--muted); line-height:1.35; }
+    .kpi{
+      display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-top:10px;
+    }
+    .kpi .box{
+      background:rgba(15,23,42,.7); border:1px solid var(--line); border-radius:12px; padding:10px;
+    }
+    .kpi .box .v{ font-family:var(--mono); font-size:14px; margin-top:4px; }
+    .kpi .box .k{ font-size:11px; color:var(--muted); }
+    .check{
+      display:flex; gap:10px; align-items:center; margin-top:8px;
+      font-size:12px; color:var(--muted);
+    }
+    .check input{ transform: translateY(1px); }
+    .graphPanel{ display:grid; grid-template-rows: auto 1fr auto; }
+    .graphTop{
+      padding:10px 12px; border-bottom:1px solid var(--line); background:rgba(15,23,42,.75);
+      display:flex; align-items:center; justify-content:space-between; gap:10px;
+    }
+    .graphTop .hint{ font-size:12px; color:var(--muted); }
+    .graphTop .sel{ font-family:var(--mono); font-size:12px; color:var(--text); }
+    .graphArea{ padding:10px 12px; }
+    #svgWrap{
+      width:100%;
+      height:560px;
+      border-radius:12px; border:1px solid var(--line);
+      background: radial-gradient(1000px 300px at 30% 20%, rgba(96,165,250,.08), transparent 60%),
+                  radial-gradient(800px 260px at 70% 70%, rgba(52,211,153,.06), transparent 60%),
+                  #070b14;
+      overflow:hidden;
+    }
+    .graphBottom{
+      padding:10px 12px; border-top:1px solid var(--line); background:rgba(15,23,42,.75);
+      display:flex; flex-wrap:wrap; gap:10px; align-items:center; justify-content:space-between;
+    }
+    .triplets{
+      max-height:260px; overflow:auto; border:1px solid var(--line);
+      border-radius:12px; background:rgba(15,23,42,.5);
+    }
+    table{ width:100%; border-collapse:collapse; font-size:12px; }
+    th, td{ padding:8px 10px; border-bottom:1px solid rgba(31,41,55,.8); vertical-align:top; }
+    th{ position:sticky; top:0; background:rgba(17,24,39,.95); text-align:left; font-size:11px; color:var(--muted); }
+    .tag{ font-family:var(--mono); padding:2px 6px; border-radius:999px; border:1px solid var(--line); }
+    .ok{ color:var(--good); border-color:rgba(52,211,153,.45); background:rgba(52,211,153,.08); }
+    .no{ color:var(--bad); border-color:rgba(248,113,113,.45); background:rgba(248,113,113,.08); }
+    .pathBtn{
+      font-size:11px; padding:5px 7px; border-radius:9px;
+      border:1px solid #2a3a52; background:#0b1224; color:var(--text); cursor:pointer;
+    }
+    .pathBtn:hover{ border-color:rgba(251,191,36,.7); }
+    .divider{ height:1px; background:var(--line); margin:10px 0; }
+    .note{
+      padding:10px; border:1px dashed rgba(96,165,250,.45); border-radius:12px;
+      background:rgba(96,165,250,.07); color:var(--muted); font-size:12px; line-height:1.35;
+    }
+    .warn{
+      border-color: rgba(251,191,36,.5);
+      background: rgba(251,191,36,.07);
+    }
+    .flex{ display:flex; gap:10px; align-items:center; }
+    .right{ margin-left:auto; }
+    .mono{ font-family:var(--mono); }
+  </style>
+</head>
+
+<body>
+<header>
+  <div>
+    <h1>Hop-Constrained Power Assignment — Simulator</h1>
+    <div class="sub">
+      Model: each node has a max jump range r(u). Score = Σ r(u)². A triplet (s,d,k) is satisfied if a path exists from s to d using ≤ k hops.
+      (Forward-only matches the paper setting.)
+    </div>
+  </div>
+  <div class="tiny mono">Single-file HTML/CSS/JS</div>
+</header>
+
+<div class="wrap">
+  <!-- LEFT: controls -->
+  <div class="panel">
+    <h2>Instance</h2>
+    <div class="body">
+      <div class="row">
+        <div>
+          <label>n (coordinate range [1..n])</label>
+          <input id="nInput" type="number" min="2" value="25"/>
+        </div>
+        <div>
+          <label>Nodes (optional coordinates)</label>
+          <input id="nodesInput" type="text" placeholder="Leave blank => 1..n. Or: 1,3,4,10,20"/>
+        </div>
+      </div>
+
+      <div class="check">
+        <input id="forwardOnly" type="checkbox" checked />
+        <span><b>Forward-only transmissions</b> (paper setting). Uncheck to allow both directions (non-paper mode).</span>
+      </div>
+
+      <label>Triplets (one per line): s,t,k</label>
+      <textarea id="tripletsInput">1,20,3
+2,14,4
+5,25,4</textarea>
+      <div class="tiny">Coordinates must exist in the node set. k must be ≥ 1.</div>
+
+      <div class="btns">
+        <button class="primary" id="buildBtn">Build / Reset</button>
+        <button id="clearPowersBtn" class="danger">Clear Edges + Powers</button>
+        <button id="autoChainBtn" class="good">Auto-build: k-hop chains</button>
+        <button id="localReduceBtn">Try local reduce (range-only)</button>
+      </div>
+
+      <div class="divider"></div>
+
+      <h3 style="margin:0 0 6px;font-size:13px;">Drawing Edges</h3>
+      <div class="note" id="selNote">
+        To draw an edge: click the <b>source node twice</b> (quickly), then click the destination node. <br/>
+        <b>Tip:</b> Click an edge to delete it.
+      </div>
+
+      <div class="row3" style="margin-top:10px;">
+  <div>
+    <label>Node u</label>
+    <input id="powU" type="number" min="1" step="1" placeholder="e.g. 7" />
+  </div>
+  <div>
+    <label>Power / range r(u)</label>
+    <input id="powR" type="number" min="0" step="1" placeholder="e.g. 4" />
+  </div>
+  <div class="flex" style="align-items:flex-end;">
+    <button id="setPowerBtn" class="primary" style="width:100%;">Set r(u)</button>
+  </div>
+</div>
+
+<div class="tiny" style="margin-top:6px;">
+  Setting <span class="mono">r(u)=0</span> removes u’s arrow. The arrow shown is <span class="mono">u → farthest reachable</span>.
+</div>
+
+
+      <div class="divider"></div>
+
+      <div class="btns">
+        <button id="exportBtn">Export JSON</button>
+        <button id="importBtn">Import JSON</button>
+        <button id="copyStateBtn">Copy JSON to clipboard</button>
+      </div>
+      <textarea id="jsonBox" placeholder="Export appears here. Paste JSON here to import." style="min-height:110px;"></textarea>
+
+      <div class="divider"></div>
+
+      <div class="note warn">
+        Notes:
+        <ul style="margin:6px 0 0 18px; padding:0;">
+          <li>Edges you draw define node ranges: r(u) = max outgoing jump from u.</li>
+          <li>“Auto-build” creates explicit edges, so you can see the arrows.</li>
+        </ul>
+      </div>
+
+    </div>
+  </div>
+
+  <!-- RIGHT: graph + triplets -->
+  <div class="panel graphPanel">
+    <h2>Playground</h2>
+
+    <div class="graphTop">
+      <div class="hint">
+        Interaction: <b>click source twice</b> → it becomes <b>ARMED</b> → click destination to add an arrow.
+      </div>
+      <div class="sel" id="hoverInfo">—</div>
+    </div>
+
+    <div class="graphArea">
+      <div id="svgWrap">
+        <svg id="svg" width="100%" height="100%" viewBox="0 0 1200 560" preserveAspectRatio="none"></svg>
+      </div>
+    </div>
+
+    <div class="graphBottom">
+      <div class="kpi">
+        <div class="box">
+          <div class="k">Score (Σ r²)</div>
+          <div class="v" id="scoreBox">0</div>
+        </div>
+        <div class="box">
+          <div class="k">Triplets satisfied</div>
+          <div class="v" id="satBox">0 / 0</div>
+        </div>
+      </div>
+
+      <div class="right tiny">
+        <div><span class="mono">Tip:</span> Use “Highlight” to show one found path (if any).</div>
+      </div>
+    </div>
+
+    <div class="body">
+      <h3 style="margin:0 0 8px;font-size:13px;">Triplet Constraints</h3>
+      <div class="triplets">
+        <table>
+          <thead>
+          <tr>
+            <th style="width:110px;">Triplet</th>
+            <th>Status</th>
+            <th style="width:90px;">Hops</th>
+            <th style="width:120px;">Action</th>
+          </tr>
+          </thead>
+          <tbody id="tripletsTbody"></tbody>
+        </table>
+      </div>
+      <div class="tiny" style="margin-top:8px;">
+        Hops are computed on the implicit reachability graph induced by ranges.
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+(() => {
+  // ---------- Utilities ----------
+  const $ = (id) => document.getElementById(id);
+  const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
+  const parseCSVInts = (s) =>
+    s.split(/[, ]+/).map(t => t.trim()).filter(Boolean)
+     .map(v => parseInt(v,10)).filter(v => Number.isFinite(v));
+  const uniqSorted = (arr) => Array.from(new Set(arr)).sort((a,b)=>a-b);
+
+  // ---------- State ----------
+  let n = 25;
+  let coords = [];
+  let coordToIndex = new Map();
+  let rangeByCoord = new Map();
+  let triplets = [];
+  let forwardOnly = true;
+
+  let explicitEdges = [];      // list of {u, v}
+  let armedSource = null;      // coord
+  let lastClickCoord = null;   // coord
+  let lastClickTime = 0;       // ms
+
+  let selectedCoord = null;
+  let highlightPath = null; // array of coordinates
+
+  // Layout for SVG rendering
+  const svg = $("svg");
+  let layout = {
+    left: 60, right: 1140, y: 360,
+    nodeRadius: 12
+  };
+
+  // ---------- Parsing / Building ----------
+  function buildInstance() {
+    n = parseInt($("nInput").value, 10);
+    if (!Number.isFinite(n) || n < 2) n = 2;
+
+    forwardOnly = $("forwardOnly").checked;
+
+    // Nodes
+    const nodeText = $("nodesInput").value.trim();
+    if (nodeText.length === 0) {
+      coords = [];
+      for (let i = 1; i <= n; i++) coords.push(i);
+    } else {
+      const parsed = uniqSorted(parseCSVInts(nodeText));
+      coords = parsed.filter(x => x >= 1 && x <= n);
+      if (coords.length === 0) {
+        coords = [];
+        for (let i = 1; i <= n; i++) coords.push(i);
+      }
+    }
+
+    coordToIndex = new Map();
+    coords.forEach((c,i)=>coordToIndex.set(c,i));
+
+    rangeByCoord = new Map();
+    coords.forEach(c => rangeByCoord.set(c, 0));
+
+    triplets = parseTriplets($("tripletsInput").value);
+
+    // Reset edge/interaction state on rebuild
+    explicitEdges = [];
+    armedSource = null;
+    lastClickCoord = null;
+    lastClickTime = 0;
+
+    selectedCoord = null;
+    highlightPath = null;
+
+    updateSelectedUI();
+    render();
+    evaluateAll();
+  }
+
+  function parseTriplets(text) {
+    const lines = text.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
+    const out = [];
+    for (const ln of lines) {
+      const parts = ln.split(/[,\s]+/).map(x => x.trim()).filter(Boolean);
+      if (parts.length < 3) continue;
+      const s = parseInt(parts[0],10), d = parseInt(parts[1],10), k = parseInt(parts[2],10);
+      if (!Number.isFinite(s) || !Number.isFinite(d) || !Number.isFinite(k)) continue;
+      out.push({s, d, k});
+    }
+    return out;
+  }
+
+  // ---------- Graph Logic ----------
+  function neighbors(coord) {
+    const r = rangeByCoord.get(coord) || 0;
+    if (r <= 0) return [];
+
+    const res = [];
+    if (forwardOnly) {
+      const hi = coord + r;
+      for (const c2 of coords) {
+        if (c2 > coord && c2 <= hi) res.push(c2);
+      }
+    } else {
+      for (const c2 of coords) {
+        if (c2 !== coord && Math.abs(c2 - coord) <= r) res.push(c2);
+      }
+    }
+    return res;
+  }
+
+  function bfsMinHops(s, d, hopLimit) {
+    if (!coordToIndex.has(s) || !coordToIndex.has(d)) {
+      return {ok:false, hops:Infinity, pred:new Map()};
+    }
+    if (s === d) return {ok:true, hops:0, pred:new Map()};
+
+    const q = [];
+    const dist = new Map();
+    const pred = new Map();
+
+    q.push(s);
+    dist.set(s, 0);
+
+    while (q.length) {
+      const u = q.shift();
+      const du = dist.get(u);
+
+      if (du >= hopLimit) continue;
+
+      for (const v of neighbors(u)) {
+        if (!dist.has(v)) {
+          dist.set(v, du + 1);
+          pred.set(v, u);
+          if (v === d) return {ok:true, hops:du+1, pred};
+          q.push(v);
+        }
+      }
+    }
+    return {ok:false, hops:Infinity, pred};
+  }
+
+  function reconstructPath(pred, s, d) {
+    const path = [];
+    let cur = d;
+    if (s === d) return [s];
+    if (!pred.has(d)) return null;
+    while (cur !== s) {
+      path.push(cur);
+      cur = pred.get(cur);
+      if (cur === undefined) return null;
+    }
+    path.push(s);
+    path.reverse();
+    return path;
+  }
+
+  function score() {
+    let sum = 0;
+    for (const c of coords) {
+      const r = rangeByCoord.get(c) || 0;
+      sum += r*r;
+    }
+    return sum;
+  }
+
+  function allTripletsSatisfied() {
+    for (const tr of triplets) {
+      const {s,d,k} = tr;
+      const r = bfsMinHops(s,d,k);
+      if (!r.ok) return false;
+    }
+    return true;
+  }
+
+  // ---------- Edges -> ranges ----------
+  function refreshRangesFromEdges() {
+    coords.forEach(c => rangeByCoord.set(c, 0));
+    for (const e of explicitEdges) {
+      if (!coordToIndex.has(e.u) || !coordToIndex.has(e.v)) continue;
+      if (forwardOnly && e.v < e.u) continue;
+      const r = Math.abs(e.v - e.u);
+      const cur = rangeByCoord.get(e.u) || 0;
+      if (r > cur) rangeByCoord.set(e.u, r);
+    }
+  }
+
+  function sanitizeEdgesForMode() {
+    // Remove edges that reference missing nodes or violate forwardOnly
+    explicitEdges = explicitEdges.filter(e =>
+      coordToIndex.has(e.u) &&
+      coordToIndex.has(e.v) &&
+      !(forwardOnly && e.v < e.u) &&
+      e.u !== e.v
+    );
+    // Remove duplicates
+    const seen = new Set();
+    explicitEdges = explicitEdges.filter(e => {
+      const k = `${e.u}->${e.v}`;
+      if (seen.has(k)) return false;
+      seen.add(k);
+      return true;
+    });
+  }
+
+  function deleteEdgeByKey(key) {
+    const [su, sv] = key.split("->");
+    const u = parseInt(su, 10);
+    const v = parseInt(sv, 10);
+
+    explicitEdges = explicitEdges.filter(e => !(e.u === u && e.v === v));
+
+    refreshRangesFromEdges();
+    highlightPath = null;
+    armedSource = null;
+
+    render();
+    evaluateAll();
+    updateSelectedUI();
+  }
+
+  // ---------- Heuristics ----------
+  function autoBuildChains() {
+    // Build explicit edges (so arrows are visible)
+    explicitEdges = [];
+
+    for (const tr of triplets) {
+      const {s,d,k} = tr;
+      if (!coordToIndex.has(s) || !coordToIndex.has(d)) continue;
+      if (forwardOnly && d < s) continue;
+
+      let current = s;
+      const absDist = Math.abs(d - s);
+      const step = Math.ceil(absDist / Math.max(1,k));
+
+      for (let i=0; i<k && current !== d; i++) {
+        let target;
+        if (forwardOnly) {
+          target = Math.min(d, current + step);
+        } else {
+          target = current + Math.sign(d - current) * step;
+          if ((d - current) * (d - target) <= 0) target = d;
+        }
+
+        // snap to existing
+        const next = snapToExisting(current, target, d);
+        if (next === current) break;
+
+        explicitEdges.push({u: current, v: next});
+        current = next;
+      }
+    }
+
+    sanitizeEdgesForMode();
+    refreshRangesFromEdges();
+
+    armedSource = null;
+    highlightPath = null;
+    render();
+    evaluateAll();
+    updateSelectedUI();
+  }
+
+  function snapToExisting(cur, target, goal) {
+    if (coordToIndex.has(target)) return target;
+    const dir = Math.sign(target - cur) || Math.sign(goal - cur) || 1;
+
+    if (dir > 0) {
+      const candidates = coords.filter(c => c > cur && c <= target).sort((a,b)=>b-a);
+      if (candidates.length) return candidates[0];
+      const more = coords.filter(c => c > cur).sort((a,b)=>a-b);
+      if (more.length) return more[0];
+      return cur;
+    } else {
+      const candidates = coords.filter(c => c < cur && c >= target).sort((a,b)=>a-b);
+      if (candidates.length) return candidates[0];
+      const less = coords.filter(c => c < cur).sort((a,b)=>b-a);
+      if (less.length) return less[0];
+      return cur;
+    }
+  }
+
+  function localReduceGreedy() {
+    // Range-only reducer (keeps arrows as-is; it may reduce feasibility if your edges are minimal)
+    // We keep this as a tool; it only changes ranges, not explicit edges.
+    const originalRanges = new Map(rangeByCoord);
+
+    for (const c of coords) {
+      const curR = rangeByCoord.get(c) || 0;
+      if (curR <= 0) continue;
+
+      let lo = 0, hi = curR, best = curR;
+      while (lo <= hi) {
+        const mid = Math.floor((lo + hi) / 2);
+        rangeByCoord.set(c, mid);
+        if (allTripletsSatisfied()) {
+          best = mid;
+          hi = mid - 1;
+        } else {
+          lo = mid + 1;
+        }
+      }
+      rangeByCoord.set(c, best);
+    }
+
+    if (!allTripletsSatisfied()) {
+      rangeByCoord = originalRanges;
+    }
+
+    highlightPath = null;
+    render();
+    evaluateAll();
+    updateSelectedUI();
+  }
+
+  // ---------- Rendering ----------
+  function coordToX(c) {
+    const minC = coords[0], maxC = coords[coords.length-1];
+    const t = (c - minC) / Math.max(1,(maxC - minC));
+    return layout.left + t * (layout.right - layout.left);
+  }
+
+  function clearSVG() {
+    while (svg.firstChild) svg.removeChild(svg.firstChild);
+  }
+
+  function addSvgEl(tag, attrs) {
+    const el = document.createElementNS("http://www.w3.org/2000/svg", tag);
+    for (const [k,v] of Object.entries(attrs)) el.setAttribute(k, String(v));
+    svg.appendChild(el);
+    return el;
+  }
+
+  function render() {
+    clearSVG();
+
+    addSvgEl("line", {
+      x1: layout.left, y1: layout.y, x2: layout.right, y2: layout.y,
+      stroke: "#253044", "stroke-width": 2
+    });
+
+    // Highlight path edges if exists
+    const hiEdges = new Set();
+    const hiNodes = new Set();
+    if (highlightPath && highlightPath.length >= 2) {
+      for (let i=0; i<highlightPath.length-1; i++) {
+        hiEdges.add(highlightPath[i] + "->" + highlightPath[i+1]);
+      }
+      highlightPath.forEach(c=>hiNodes.add(c));
+    }
+
+    // Draw explicit edges as curved arrows
+    for (const u of coords) {
+  const r = rangeByCoord.get(u) || 0;
+  if (r <= 0) continue;
+
+  const v = farthestReachable(u, r);
+  if (v !== null) {
+    const key = `${u}->${v}`;
+    drawEdge(u, v, hiEdges.has(key));
+  }
+}
+
+    // Draw nodes
+    for (const c of coords) {
+      const x = coordToX(c);
+      const isSel = (c === selectedCoord);
+      const isArmed = (c === armedSource);
+      const isHi = hiNodes.has(c);
+
+      const fill = isArmed
+        ? "rgba(251,191,36,.95)"
+        : (isSel ? "rgba(96,165,250,.95)" : (isHi ? "rgba(251,191,36,.55)" : "rgba(147,197,253,.75)"));
+
+      const stroke = isArmed
+        ? "rgba(251,191,36,.95)"
+        : "rgba(96,165,250,.55)";
+
+      const circle = addSvgEl("circle", {
+        cx: x, cy: layout.y, r: layout.nodeRadius,
+        fill, stroke, "stroke-width": 2, cursor: "pointer"
+      });
+      circle.dataset.coord = String(c);
+
+      const label = addSvgEl("text", {
+        x: x, y: layout.y+4, "text-anchor":"middle", "font-size":"11",
+        fill:"#0b0f17", "font-family":"var(--mono)"
+      });
+      label.textContent = String(c);
+      label.style.pointerEvents = "none";
+
+      const r = rangeByCoord.get(c) || 0;
+      if (r > 0) {
+        const small = addSvgEl("text", {
+          x: x, y: layout.y-22, "text-anchor":"middle",
+          "font-size":"10", fill:"rgba(229,231,235,.85)", "font-family":"var(--mono)"
+        });
+        small.textContent = `r=${r}`;
+        small.style.pointerEvents = "none";
+      }
+    }
+
+    wireNodeEvents();
+  }
+
+  function farthestReachable(u, r) {
+  if (r <= 0) return null;
+
+  if (forwardOnly) {
+    const hi = u + r;
+    // farthest coord > u and <= hi
+    for (let i = coords.length - 1; i >= 0; i--) {
+      const c = coords[i];
+      if (c > u && c <= hi) return c;
+    }
+    return null;
+  } else {
+    // bidir: choose farthest by absolute distance within r (prefer right on tie)
+    let best = null;
+    let bestDist = -1;
+    for (const c of coords) {
+      if (c === u) continue;
+      const d = Math.abs(c - u);
+      if (d <= r) {
+        if (d > bestDist || (d === bestDist && c > best)) {
+          bestDist = d;
+          best = c;
+        }
+      }
+    }
+    return best;
+  }
+}
+
+  function drawEdge(u, v, isHi=false) {
+    const x1 = coordToX(u), x2 = coordToX(v);
+    const y = layout.y;
+
+    const stroke = isHi ? "rgba(251,191,36,.95)" : "rgba(96,165,250,.80)";
+    const width  = isHi ? 4 : 3;
+
+    const dx = Math.abs(x2 - x1);
+    const arc = clamp(18 + dx * 0.18, 18, 150);
+
+    const cx = (x1 + x2) / 2;
+    const cy = y - arc;
+
+    const d = `M ${x1} ${y} Q ${cx} ${cy} ${x2} ${y}`;
+    const path = addSvgEl("path", {
+      d,
+      fill: "none",
+      stroke,
+      "stroke-width": width,
+      "stroke-linecap": "round",
+      "stroke-linejoin": "round",
+      opacity: 0.98,
+      cursor: "pointer"
+    });
+
+    // make it easier to click (big invisible stroke on top)
+    const hit = addSvgEl("path", {
+      d,
+      fill: "none",
+      stroke: "transparent",
+      "stroke-width": Math.max(14, width + 10),
+      "stroke-linecap": "round",
+      cursor: "pointer"
+    });
+
+    // glow
+    path.style.filter = isHi
+      ? "drop-shadow(0px 0px 10px rgba(251,191,36,.35))"
+      : "drop-shadow(0px 0px 8px rgba(96,165,250,.30))";
+
+    // Arrowhead tangent
+    const tBase = 0.92;
+    const tip   = quadBezierPoint(x1, y, cx, cy, x2, y, 1.0);
+    const der   = quadBezierDeriv(x1, y, cx, cy, x2, y, tBase);
+    const ang   = Math.atan2(der.y, der.x);
+
+    const arrowLen = isHi ? 15 : 13;
+    const arrowWid = isHi ? 7.5 : 6.5;
+
+    const bx = tip.x - Math.cos(ang) * arrowLen;
+    const by = tip.y - Math.sin(ang) * arrowLen;
+
+    const lx = bx + Math.cos(ang + Math.PI/2) * arrowWid;
+    const ly = by + Math.sin(ang + Math.PI/2) * arrowWid;
+
+    const rx = bx + Math.cos(ang - Math.PI/2) * arrowWid;
+    const ry = by + Math.sin(ang - Math.PI/2) * arrowWid;
+
+    const poly = addSvgEl("polygon", {
+      points: `${tip.x},${tip.y} ${lx},${ly} ${rx},${ry}`,
+      fill: stroke,
+      opacity: 0.98
+    });
+    poly.style.filter = path.style.filter;
+
+    // tag both with edge identity
+    path.dataset.edge = `${u}->${v}`;
+    hit.dataset.edge = `${u}->${v}`;
+
+    // click to delete
+    hit.addEventListener("click", (ev) => {
+      ev.stopPropagation();
+      deleteEdgeByKey(`${u}->${v}`);
+    });
+  }
+
+  function quadBezierPoint(x0, y0, x1, y1, x2, y2, t) {
+    const mt = 1 - t;
+    const a = mt * mt;
+    const b = 2 * mt * t;
+    const c = t * t;
+    return { x: a*x0 + b*x1 + c*x2, y: a*y0 + b*y1 + c*y2 };
+  }
+
+  function quadBezierDeriv(x0, y0, x1, y1, x2, y2, t) {
+    return {
+      x: 2*(1-t)*(x1 - x0) + 2*t*(x2 - x1),
+      y: 2*(1-t)*(y1 - y0) + 2*t*(y2 - y1)
+    };
+  }
+
+  function wireNodeEvents() {
+    const circles = svg.querySelectorAll("circle[data-coord]");
+    circles.forEach(circ => {
+      circ.addEventListener("mouseenter", () => {
+        const c = parseInt(circ.dataset.coord, 10);
+        const r = rangeByCoord.get(c) || 0;
+        $("hoverInfo").textContent = `coord=${c}  r=${r}  cost=${r*r}`;
+      });
+      circ.addEventListener("mouseleave", () => {
+        $("hoverInfo").textContent = "—";
+      });
+      circ.addEventListener("click", () => {
+        const c = parseInt(circ.dataset.coord, 10);
+        onNodeClick(c);
+      });
+    });
+  }
+
+  // Click source twice -> arm; then click destination -> add edge
+  function onNodeClick(c) {
+    const now = performance.now();
+    const isSecondClickSameNode =
+      (lastClickCoord === c) && (now - lastClickTime <= 600);
+
+    lastClickCoord = c;
+    lastClickTime = now;
+
+    // if armed: next click is destination
+    if (armedSource !== null) {
+      const u = armedSource;
+      const v = c;
+
+      if (u === v) {
+        armedSource = null;
+        updateSelectedUI();
+        render();
+        return;
+      }
+      if (forwardOnly && v < u) {
+        $("selNote").textContent = "Forward-only: destination must be to the right. Click a larger node.";
+        return;
+      }
+
+      if (!explicitEdges.some(e => e.u === u && e.v === v)) {
+        explicitEdges.push({u, v});
+      }
+
+      sanitizeEdgesForMode();
+      refreshRangesFromEdges();
+
+      armedSource = null;
+      highlightPath = null;
+
+      selectedCoord = u;
+      updateSelectedUI();
+      render();
+      evaluateAll();
+      return;
+    }
+
+    // no armed source: arm only on double click
+    if (isSecondClickSameNode) {
+      armedSource = c;
+      selectedCoord = c;
+      highlightPath = null;
+      updateSelectedUI();
+      render();
+      return;
+    }
+
+    // single click selects
+    selectedCoord = c;
+    updateSelectedUI();
+    render();
+  }
+
+  function updateSelectedUI() {
+    if (armedSource !== null) {
+      $("selNote").innerHTML =
+        `ARMED source <b>u=${armedSource}</b>. Now click a destination node to draw an edge. (Click same node to cancel.)`;
+      return;
+    }
+    $("selNote").innerHTML =
+      `Manual add: type u and v then click “Add edge”. Or: click source twice then click destination.`;
+  }
+
+  // ---------- Evaluation / Triplet Table ----------
+  function evaluateAll() {
+    const total = score();
+    $("scoreBox").textContent = String(total);
+
+    let sat = 0;
+    const tbody = $("tripletsTbody");
+    tbody.innerHTML = "";
+
+    triplets.forEach((tr, idx) => {
+      const {s,d,k} = tr;
+      const res = bfsMinHops(s,d,k);
+      if (res.ok) sat++;
+
+      const hopsStr = res.ok ? String(res.hops) : "—";
+      const status = res.ok ? `<span class="tag ok">OK</span>` : `<span class="tag no">NO</span>`;
+
+      const trEl = document.createElement("tr");
+      trEl.innerHTML = `
+        <td class="mono">(${s},${d},${k})</td>
+        <td>${status} <span class="tiny">${explainInfeasibilityHint(tr)}</span></td>
+        <td class="mono">${hopsStr}</td>
+        <td>
+          <button class="pathBtn" data-idx="${idx}">Highlight</button>
+          <button class="pathBtn" data-clear="1" style="margin-left:6px;">Clear</button>
+        </td>
+      `;
+      tbody.appendChild(trEl);
+
+      const btn = trEl.querySelector(`button[data-idx="${idx}"]`);
+      btn.addEventListener("click", () => {
+        const rr = bfsMinHops(s,d,k);
+        if (!rr.ok) {
+          highlightPath = null;
+          render();
+          return;
+        }
+        highlightPath = reconstructPath(rr.pred, s, d);
+        render();
+      });
+
+      const clr = trEl.querySelector(`button[data-clear="1"]`);
+      clr.addEventListener("click", () => {
+        highlightPath = null;
+        render();
+      });
+    });
+
+    $("satBox").textContent = `${sat} / ${triplets.length}`;
+  }
+
+  function explainInfeasibilityHint(tr) {
+    const {s,d} = tr;
+    if (!coordToIndex.has(s) || !coordToIndex.has(d)) return "(node missing)";
+    if (forwardOnly && d < s) return "(forward-only: d < s)";
+    return "";
+  }
+
+  // ---------- Export / Import ----------
+  function exportState() {
+    const obj = {
+      n,
+      forwardOnly,
+      nodes: coords.slice(),
+      triplets: triplets.map(t=>({s:t.s,d:t.d,k:t.k})),
+      edges: explicitEdges.map(e=>({u:e.u, v:e.v})),
+      ranges: coords.map(c => ({coord:c, r: rangeByCoord.get(c) || 0}))
+    };
+    $("jsonBox").value = JSON.stringify(obj, null, 2);
+  }
+
+  function importState() {
+    let obj;
+    try {
+      obj = JSON.parse($("jsonBox").value);
+    } catch {
+      $("jsonBox").value = "Invalid JSON.";
+      return;
+    }
+    if (!obj) return;
+
+    if (Number.isFinite(obj.n)) $("nInput").value = obj.n;
+    $("forwardOnly").checked = !!obj.forwardOnly;
+
+    if (Array.isArray(obj.nodes) && obj.nodes.length) {
+      $("nodesInput").value = obj.nodes.join(",");
+    } else {
+      $("nodesInput").value = "";
+    }
+
+    if (Array.isArray(obj.triplets)) {
+      $("tripletsInput").value = obj.triplets.map(t => `${t.s},${t.d},${t.k}`).join("\n");
+    }
+
+    buildInstance();
+
+    // Prefer edges if present; otherwise load ranges
+    if (Array.isArray(obj.edges)) {
+      explicitEdges = obj.edges
+        .map(e => ({u: e.u, v: e.v}))
+        .filter(e => Number.isFinite(e.u) && Number.isFinite(e.v));
+      sanitizeEdgesForMode();
+      refreshRangesFromEdges();
+    } else if (Array.isArray(obj.ranges)) {
+      for (const it of obj.ranges) {
+        if (!it) continue;
+        const c = it.coord, r = it.r;
+        if (coordToIndex.has(c) && Number.isFinite(r) && r >= 0) {
+          rangeByCoord.set(c, Math.floor(r));
+        }
+      }
+    }
+
+    armedSource = null;
+    highlightPath = null;
+    selectedCoord = null;
+
+    updateSelectedUI();
+    render();
+    evaluateAll();
+  }
+
+  // ---------- UI wiring ----------
+  $("buildBtn").addEventListener("click", buildInstance);
+
+  $("setPowerBtn").addEventListener("click", () => {
+  const u = parseInt($("powU").value, 10);
+  let r = parseInt($("powR").value, 10);
+
+  if (!coordToIndex.has(u)) {
+    $("selNote").textContent = "Invalid: u is not in the node set.";
+    return;
+  }
+  if (!Number.isFinite(r) || r < 0) r = 0;
+
+  rangeByCoord.set(u, r);
+  highlightPath = null;
+  selectedCoord = u;
+
+  render();
+  evaluateAll();
+  updateSelectedUI();
+});
+
+
+  $("autoChainBtn").addEventListener("click", autoBuildChains);
+
+  $("localReduceBtn").addEventListener("click", localReduceGreedy);
+
+  $("exportBtn").addEventListener("click", exportState);
+  $("importBtn").addEventListener("click", importState);
+
+  $("copyStateBtn").addEventListener("click", async () => {
+    exportState();
+    try {
+      await navigator.clipboard.writeText($("jsonBox").value);
+      $("jsonBox").value = $("jsonBox").value + "\n\n// copied to clipboard";
+    } catch {
+      $("jsonBox").value = $("jsonBox").value + "\n\n// clipboard permission denied";
+    }
+  });
+
+  $("forwardOnly").addEventListener("change", () => {
+    forwardOnly = $("forwardOnly").checked;
+    sanitizeEdgesForMode();
+    refreshRangesFromEdges();
+    armedSource = null;
+    highlightPath = null;
+    render();
+    evaluateAll();
+    updateSelectedUI();
+  });
+
+  // ---------- Initial build ----------
+  buildInstance();
+})();
+</script>
+</body>
+</html>
